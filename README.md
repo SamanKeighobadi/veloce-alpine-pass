@@ -1,6 +1,6 @@
 # VELOCE  /  Alpine Pass
 
-Race five AI drivers on a 2.94 km alpine circuit, or chase your best lap in a solo time trial. Drift through the bends to recharge nitro for the straights.
+Race five AI drivers on three circuits, or chase your best lap in a solo time trial. Drift through the bends to recharge nitro for the straights.
 
 ![Six cars crossing the starting grid at Alpine Pass](docs/race.jpg)
 
@@ -9,6 +9,21 @@ Race five AI drivers on a 2.94 km alpine circuit, or chase your best lap in a so
 Choose **Code → Download ZIP**, extract the archive and open **Veloce.html** in a browser with WebGL 2 and hardware acceleration. The game runs offline without a build step.
 
 The [source directory](source/) includes the game logic, shaders, controls, interface and exported assets. [Veloce.blend](Veloce.blend) contains the editable Blender scene.
+
+## Choose a circuit
+
+Select a route at the top of the main menu with a click, a tap or the left and right arrow keys. The car preview and lap distance change with your selection. Choose **Start Race** to drive, or return to **Main menu** from the pause or results screen to change circuits.
+
+| Circuit | Lap distance | Driving notes |
+| --- | ---: | --- |
+| Alpine Pass | 2.94 km | Follow the hillside through sweeping turns and elevation changes at sunset. |
+| Red Canyon | 3.57 km | Save nitro for the long straights between sandstone arches. |
+| Neon City | 2.59 km | Brake early for the tight bends on the neon-lit elevated loop. |
+
+![A six-car race on Red Canyon](docs/red-canyon.jpg)
+![Drifting in traffic on Neon City](docs/neon-city.jpg)
+
+The browser remembers your last selection. Each circuit has its own race lap record, time trial record and ghost. Existing Alpine Pass times and ghosts still work.
 
 ## On the grid
 
@@ -39,14 +54,14 @@ Club, Sport and Pro change corner speed, acceleration and braking points. Each o
 
 ## Blender
 
-Open **Veloce.blend** in Blender 4.3 or newer. The editable scene includes the car and wheel meshes, track, scenery, packed textures, distance models and effects cards. The final look is calculated by game.js in the browser, including the sunset, reflective materials, atmosphere, camera-facing trees, lighting and contact shadows. The Blender viewport is for geometry and materials editing. The engine synthesizes audio in real time.
+Open **Veloce.blend** in Blender 4.3 or newer. The editable scene includes the car and wheel meshes, three circuits, scenery, packed textures, distance models and effects cards. Alpine Pass is visible by default. In the Outliner, hide Alpine Pass and enable the viewport monitor for Red Canyon or Neon City to inspect that circuit. The final look is calculated by game.js in the browser, including the sky, reflective materials, atmosphere, camera-facing trees, lighting and contact shadows. The Blender viewport is for geometry and materials editing. The engine synthesizes audio in real time.
 
 ## Rebuild
 
 The source folder contains the generative asset files, exported scene data and game code. Run commands inside that folder. Existing exports let you skip the Blender steps when editing gameplay.
 
 1. Install Node.js, npm and Python 3. Run `npm ci`.
-2. Optional asset regeneration requires Blender 4.3 with NumPy, SciPy and Pillow available to Blender Python, plus Liberation Sans under /usr/share/fonts/truetype/liberation. Run `blender -b -P atmosphere.py` and then `blender -b -P build.py`. This replaces the generated files in the source folder. The generator is authoritative for exports. Changes to Veloce.blend are separate from the generator.
+2. Optional asset regeneration requires Blender 4.3 with NumPy, SciPy and Pillow available to Blender Python, plus Liberation Sans under /usr/share/fonts/truetype/liberation. Run `blender -b -P atmosphere.py`, `blender -b -P skies.py` and `blender -b -P build.py` in order. This replaces the generated files in the source folder and ../Veloce.blend. The generator is authoritative for exports. Changes to Veloce.blend are separate from the generator.
 3. Run `python3 package_game.py`. It builds ../Veloce.html with the exported data embedded. Open that file to play.
 
 Third-party notices are in the licenses directory. The runtime uses Three.js and the interface uses Barlow, Barlow Condensed and Orbitron.

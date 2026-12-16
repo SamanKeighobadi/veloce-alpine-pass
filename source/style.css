@@ -130,3 +130,21 @@ label{font:bold .84em B;letter-spacing:.19em;display:block}
 }
 @media(max-height:520px){#drift{top:40%}#nitro{padding-top:.35em}.box:has(.source) .row{height:2.03rem}}
 @media(max-width:390px){.box:has(.source){padding:1.45rem}.box:has(.source) .row{font-size:.92em}}
+#courses{display:flex;align-items:center;gap:.2rem;background:#0a0f1bb3;border-radius:.6rem;padding:.24em;backdrop-filter:blur(16px);border:1px solid #fff3;position:absolute;left:50%;transform:translateX(-50%)}
+#courses button{transition:transform .12s;font-size:.92em;white-space:nowrap;min-height:2.55rem;padding:.3em .83em;background:transparent;border:1px solid transparent;color:#edf1fb;gap:.5em}
+#courses button svg{width:2.2em;height:1.74em;stroke-width:4.7}
+#courses button:hover,#courses button:focus-visible{background:#ffffff20}
+#courses button[aria-pressed=true]{color:var(--accent);border-color:#d2fc3460;background:#d2fc341a}
+#hudCourse{left:4vw;bottom:2.8vh;color:white;letter-spacing:.18em;font-weight:700}
+@media(min-aspect-ratio:1/1) and (max-width:1070px){#courses button{padding:0 .6em}#help span{display:none}#help{padding:0}}
+@media(min-aspect-ratio:1/1) and (max-width:860px){#courses button{font-size:.86em;padding:0 .55em}#courses svg{display:none}.brand{font-size:1.17rem}}
+@media(min-aspect-ratio:1/1) and (max-width:545px){#courses button span{display:none}#courses svg{display:block}.brand{font-size:1.05rem}nav{gap:.22rem}}
+@media(max-aspect-ratio:1/1){
+ #courses{width:100%;top:calc(100% + 2.4vh)}
+ #courses button{flex:1;padding:.28rem .12rem;min-height:2.4rem;font-size:clamp(.72rem,2.95vw,1.1rem);gap:.3em}
+ main{top:20.8vh;height:64.2vh}h1{font-size:min(14.7vw,8.5vh)}
+}
+@media(max-aspect-ratio:1/1) and (max-height:690px){main{top:22.5vh;height:62.5vh}#courses{top:calc(100% + 1.45vh)}}
+@media(max-width:375px) and (max-aspect-ratio:1/1){#courses button svg{width:1.74em}}
+@media(pointer:coarse),(max-width:740px){#hudCourse{display:none}}
+@media(max-aspect-ratio:1/1) and (max-height:490px){main{top:26vh;height:59vh}#courses{top:calc(100% + 1vh)}#courses button{min-height:1.9rem}}

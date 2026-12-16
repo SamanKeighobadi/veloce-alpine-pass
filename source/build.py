@@ -216,89 +216,111 @@ start('Contact')
 grid('shadow', [[(x,.031,z) for x in [-2,2]] for z in [-3.35,3.35]])
 grid('glow', [[(x,y,0) for x in [-1,1]] for y in [-1,1]])
 flush()
-# Track spline refined to uniform arc length
-nodes=np.asarray([[0,0],[0,-160],[37,-261],[185,-322],[266,-421],[405,-432],[480,-342],[552,-318],[642,-412],[773,-394],[815,-277],[655,-108],[615,-26],[680,111],[658,207],[541,235],[353,129],[294,163],[269,275],[183,310],[32,232],[0,142],[0,0]])
-t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(nodes,axis=0),axis=1))]
-curve=CubicSpline(t,nodes,bc_type='periodic')
-dense=curve(np.linspace(0,t[-1],25001))
-arc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(dense,axis=0),axis=1))]
-N=round(arc[-1]/2)
-road=CubicSpline(arc,dense,bc_type='periodic')
-ds=arc[-1]/N
-def frame(i):
- l=i*ds;x,z=road(l);vx,vz=road(l,1)
- h=4*(1-cos(2*pi*i/N*3))+8*(cos(2*pi*i/N*2)-1)+2*(1-cos(2*pi*i/N*5))
- return [x,h,z,-vz,vx]
-route=[frame(i) for i in range(N)]
-json.dump([ds,np.round(route,5).tolist()],open('path.json','w'))
-def point(i,w,h=0,shift=0):
- x,y,z,c,s=frame(i)
- return (x+w*c+s*shift,y+h,z+w*s-c*shift)
-def strip(m,pr,k=4,a=0,b=N,step=1,soft=False):
- rows=[];uv=[]
- for i in range(a,b+1,step):
-  rows.append([point(i,x,y) for x,y in pr])
-  uv.extend([(j/(len(pr)-1),ds*i/k) for j in range(len(pr))])
- grid(m,rows,soft,uv)
-start('Col de Sola •  circuit')
-strip('asphalt',[(-8.8,0),(8.8,0)],17.6,soft=True)
-for s in [-1,1]:
- strip('ivory',[(s*6.92,.018),(s*7.09,.018)])
- strip('kerb',[(s*7.19,.015),(s*7.39,.058),(s*7.99,.052),(s*8.15,.016)],4)
- strip('green',[(s*8.74,-.01),(s*13,.035),(s*29,-.58),(s*54,-2.61),(s*82,-5.2)])
- for h in [.42,.69]:
-  strip('rail',[(s*(11.7+w),h+y) for w,y in [(0,-.15),(-.055,-.095),(.015,-.026),(-.055,.046),(-.05,.094),(.025,.143)]])
- for i in range(0,N,3):
-  x,y,z,c,si=route[i];rot=atan2(-si,c)
-  box('post',point(i,11.86*s,.48),(.18,.95,.18),rot)
-  if i%12==0:box('kerbRed',point(i,11.79*s,.908),(.196,.114,.2),rot)
- # billboard fir groves
- for j in range(1650):
-  i=random.uniform(0,N);r=random.uniform(14,65)
-  if s>0 and (i<32 or i>N-17):continue
-  if (i//80)%4==2 and s<0:continue
-  if i<62 and s<0 and j%2:continue
-  v=random.randint(0,2);h=random.uniform(4.5,17)
-  p=point(i,s*r,-r*.055-.5)
-  mesh('fir',[(p[0]+u*h*.49,p[1]+h*k,p[2]) for u,k in [(-.5,0),(.5,0),(.5,1),(-.5,1)]],[(0,1,2,3)],[(u*h*.49,(v*32+h)*k+v*100) for u,k in [(-.5,0),(.5,0),(.5,1),(-.5,1)]])
-# start grid marks
-for j in range(8):
- i=-j*4-2; w=(-1)**j*2.7
- for a in [-1,1]:
-  grid('ivory',[[point(i,w+a*q,.019,t) for q in [1.32,1.42]] for t in [-1.52,0]])
- grid('ivory',[[point(i,w+q,.019,t) for q in [-1.42,1.42]] for t in [-.12,.07]])
-strip('finish',[(-7,.021),(7,.021)],ds,0,1)
-# bridge gantries
-label('sponsor','V E L O C E    /    M O T O R S P O R T',2048,200,77,True)
-for i in [31,N//3,N*2//3]:
- x,y,z,c,s=route[i];rot=atan2(-s,c)
- for sign in [-1,1]:
-  for off in [-.56,.56]:
-   box('rim',point(i,sign*10,3.65,off),(.44,7.3,.44),rot)
- box('carbon',point(i,0,6.51),(21,2.1,1.6),rot)
- grid('sponsor',[[point(i,q,h,-.83) for q in [-10.49,10.49]] for h in [5.47,7.55]])
- for sign in [-1,1]:
-  for j in range(3):
-   a=sign*(7+j*.81)
-   grid('lime',[[point(i,q+h*.41,h+5.46,-.858) for q in [a,a+.47]] for h in [0,2.09]])
- for j in range(5):
-  box('black',point(i,(j-2)*.77,5.25),(.68,.77,.59),rot)
-  box('signals',point(i,(j-2)*.77,5.2,-.33),(.37,.37,.09),rot)
-# corner signs
-for i in range(0,N,6):
- x,y,z,c,s=route[i];_,_,_,c1,s1=frame(i+4)
- k=(s1*c-c1*s)
- if abs(k)<.069:continue
- side=-1 if k>0 else 1
- grid('arrow',[[point(i,side*(10.42+q),h) for q in [-side,side]] for h in [.9,2.17]])
- box('post',point(i,side*10.46,1),(.11,1.76,.11))
-for side in [-1,1]:
- for i in range(22,54,7):
-  r=side*12.7
-  a,b=point(i,r,.04),point(i,r,5.64)
-  tube('rim',[a,b],.043,5)
-  grid('flag',[[point(i,r+side*.17*sin(t*4+q),1.81+3.83*t,q*(1-.18*t**8)) for q in [0,1]] for t in lin(0,1,10)])
-flush()
+# Track splines refined to uniform arc length
+def circuit(kind,title,file,points):
+ nodes=np.asarray(points)
+ t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(nodes,axis=0),axis=1))]
+ curve=CubicSpline(t,nodes,bc_type='periodic')
+ dense=curve(np.linspace(0,t[-1],25001))
+ arc=np.r_[0,np.cumsum(np.linalg.norm(np.diff(dense,axis=0),axis=1))]
+ N=round(arc[-1]/2)
+ road=CubicSpline(arc,dense,bc_type='periodic')
+ ds=arc[-1]/N
+ def frame(i):
+  l=i*ds;x,z=road(l);vx,vz=road(l,1)
+  h=4*(1-cos(2*pi*i/N*3))+8*(cos(2*pi*i/N*2)-1)+2*(1-cos(2*pi*i/N*5))
+  theta=2*pi*i/N
+  if kind=='canyon':h=11*(1-cos(theta*2))+4*(cos(theta*5)-1)
+  if kind=='city':h=1.6*(1-cos(theta*3))
+  return [x,h,z,-vz,vx]
+ route=[frame(i) for i in range(N)]
+ json.dump([ds,np.round(route,5).tolist()],open(file,'w'))
+ def point(i,w,h=0,shift=0):
+  x,y,z,c,s=frame(i)
+  return (x+w*c+s*shift,y+h,z+w*s-c*shift)
+ def strip(m,pr,k=4,a=0,b=N,step=1,soft=False):
+  rows=[];uv=[]
+  for i in range(a,b+1,step):
+   rows.append([point(i,x,y) for x,y in pr])
+   uv.extend([(j/(len(pr)-1),ds*i/k) for j in range(len(pr))])
+  grid(m,rows,soft,uv)
+ start(title)
+ strip('asphalt',[(-8.8,0),(8.8,0)],17.6,soft=True)
+ for s in [-1,1]:
+  strip('ivory',[(s*6.92,.018),(s*7.09,.018)])
+  strip('kerb',[(s*7.19,.015),(s*7.39,.058),(s*7.99,.052),(s*8.15,.016)],4)
+  if kind=='city':
+   strip('deck',[(s*8.74,-.012),(s*12.7,-.012),(s*12.7,-1)])
+   strip('wall',[(s*11.7,0),(s*11.7,1.14),(s*12.2,1.14),(s*12.2,0)])
+   for top in [.24,1.08]:
+    strip('aqua' if s<0 else 'pink',[(s*11.64,top-.066),(s*11.64,top+.066)],step=1)
+  elif kind=='canyon':
+   strip('sand',[(s*8.74,-.01),(s*15,-.1),(s*27,-.82),(s*58,-2.5),(s*96,-5.5)])
+  else:
+   strip('green',[(s*8.74,-.01),(s*13,.035),(s*29,-.58),(s*54,-2.61),(s*82,-5.2)])
+  for h in ([] if kind=='city' else [.42,.69]):
+   strip('rail',[(s*(11.7+w),h+y) for w,y in [(0,-.15),(-.055,-.095),(.015,-.026),(-.055,.046),(-.05,.094),(.025,.143)]])
+  for i in range(0,N,3):
+   x,y,z,c,si=route[i];rot=atan2(-si,c)
+   box('post',point(i,11.86*s,.48),(.18,.95,.18),rot)
+   if i%12==0:box('kerbRed',point(i,11.79*s,.908),(.196,.114,.2),rot)
+  # billboard fir groves
+  for j in range(1650 if kind=='alpine' else 0):
+   i=random.uniform(0,N);r=random.uniform(14,65)
+   if s>0 and (i<32 or i>N-17):continue
+   if (i//80)%4==2 and s<0:continue
+   if i<62 and s<0 and j%2:continue
+   v=random.randint(0,2);h=random.uniform(4.5,17)
+   p=point(i,s*r,-r*.055-.5)
+   mesh('fir',[(p[0]+u*h*.49,p[1]+h*k,p[2]) for u,k in [(-.5,0),(.5,0),(.5,1),(-.5,1)]],[(0,1,2,3)],[(u*h*.49,(v*32+h)*k+v*100) for u,k in [(-.5,0),(.5,0),(.5,1),(-.5,1)]])
+ # start grid marks
+ for j in range(8):
+  i=-j*4-2; w=(-1)**j*2.7
+  for a in [-1,1]:
+   grid('ivory',[[point(i,w+a*q,.019,t) for q in [1.32,1.42]] for t in [-1.52,0]])
+  grid('ivory',[[point(i,w+q,.019,t) for q in [-1.42,1.42]] for t in [-.12,.07]])
+ strip('finish',[(-7,.021),(7,.021)],ds,0,1)
+ # bridge gantries
+ if kind=='alpine':label('sponsor','V E L O C E    /    M O T O R S P O R T',2048,200,77,True)
+ for i in [31,N//3,N*2//3]:
+  x,y,z,c,s=route[i];rot=atan2(-s,c)
+  for sign in [-1,1]:
+   for off in [-.56,.56]:
+    box('rim',point(i,sign*10,3.65,off),(.44,7.3,.44),rot)
+  box('carbon',point(i,0,6.51),(21,2.1,1.6),rot)
+  grid('sponsor',[[point(i,q,h,-.83) for q in [-10.49,10.49]] for h in [5.47,7.55]])
+  for sign in [-1,1]:
+   for j in range(3):
+    a=sign*(7+j*.81)
+    grid('lime',[[point(i,q+h*.41,h+5.46,-.858) for q in [a,a+.47]] for h in [0,2.09]])
+  for j in range(5):
+   box('black',point(i,(j-2)*.77,5.25),(.68,.77,.59),rot)
+   box('signals',point(i,(j-2)*.77,5.2,-.33),(.37,.37,.09),rot)
+ # corner signs
+ for i in range(0,N,6):
+  x,y,z,c,s=route[i];_,_,_,c1,s1=frame(i+4)
+  k=(s1*c-c1*s)
+  if abs(k)<.069:continue
+  side=-1 if k>0 else 1
+  grid('arrow',[[point(i,side*(10.42+q),h) for q in [-side,side]] for h in [.9,2.17]])
+  box('post',point(i,side*10.46,1),(.11,1.76,.11))
+ for side in [-1,1]:
+  for i in range(22,54,7):
+   r=side*12.7
+   a,b=point(i,r,.04),point(i,r,5.64)
+   tube('rim',[a,b],.043,5)
+   grid('flag',[[point(i,r+side*.17*sin(t*4+q),1.81+3.83*t,q*(1-.18*t**8)) for q in [0,1]] for t in lin(0,1,10)])
+ if kind!='alpine':
+  from scipy.spatial import cKDTree
+  borders=cKDTree(np.asarray(route)[:,[0,2]])
+  def clearance(p):return borders.query([p[0],p[2]])[0]
+  if kind=='city':city_blocks(point,route,clearance)
+  else:badlands(point,route,clearance)
+ flush()
+ if kind!='alpine':
+  group.hide_viewport=True;group.hide_render=True
+
+circuit('alpine','Alpine Pass','path.json',[[0,0],[0,-160],[37,-261],[185,-322],[266,-421],[405,-432],[480,-342],[552,-318],[642,-412],[773,-394],[815,-277],[655,-108],[615,-26],[680,111],[658,207],[541,235],[353,129],[294,163],[269,275],[183,310],[32,232],[0,142],[0,0]])
 # Reduced meshes for distant competitors. Blender decimation keeps UVs and hard edges.
 start('Race LOD')
 dg=bpy.context.evaluated_depsgraph_get()
@@ -328,12 +350,118 @@ for index in [0,1]:
 flush()
 group.hide_render=True
 group.hide_viewport=True
+# New locations share the road markings and the vehicle assets.
+colors.update({'rock':[.61,.156,.064],'sand':[.89,.57,.27],'cactus':[.1,.29,.12],
+ 'tower':[.028,.057,.118],'aqua':[.06,.87,1.],'pink':[1.,.04,.42],'lamp':[.89,.93,1.]})
+
+def badlands(point,route,clearance):
+ n=len(route)
+ def bluff(p,w,h,detail=12):
+  x,y,z=p
+  angles=[(q*2*pi/detail,random.uniform(.81,1.12)) for q in range(detail)]
+  angles.append(angles[0])
+  rings=[(-.2,1.24),(.22,.96),(.32,.78),(.68,.74),(.74,.67),(.95,.65),(1,.57),(1.01,0)] if h>6 else [(-.55,1),(.48,.88),(.91,.42),(1.,0)]
+  rows=[]
+  for t,r in rings:
+   row=[]
+   for a,fac in angles:
+    r0=r*w*fac
+    row.append((x+r0*cos(a)+.11*w*t,y+t*h+h*.018*r*sin(4*a+2*t),z+r0*.84*sin(a)))
+   rows.append(row)
+  grid('rock',rows,False)
+ for s in [-1,1]:
+  for j in range(95):
+   i=random.uniform(0,n)
+   w=random.uniform(6,23)
+   p=point(i,s*random.uniform(27,98),-3)
+   if clearance(p)<16+1.4*w or p[0]>0 and abs(p[2])<56:continue
+   bluff(p,w,w*random.uniform(1.15,3.8))
+  for j in range(580):
+   i=random.uniform(0,n)
+   d=random.uniform(13,42)
+   p=point(i,s*d,-.04*(d-11))
+   if clearance(p)<13:continue
+   if j%5:
+    w=random.uniform(.33,2.1)
+    bluff(p,w,w*random.uniform(.5,1.2),6)
+   else:
+    x,y,z=p;h=random.uniform(2.4,6)
+    tube('cactus',[(x,y-.33,z),(x,y+h,z)],h*.042,6)
+    for sign in (-1,1):
+     level=y+h*random.uniform(.34,.55);a=sign*h*.167
+     tube('cactus',[(x,level,z),(x+a*.8,level,z),(x+a,level+.13*h,z),(x+a,level+random.uniform(.22,.43)*h,z)],h*.03,6)
+ # Natural gateways with a clear 12 metre opening above the road.
+ for i in [109,int(n*.425),int(n*.692)]:
+  for s in [-1,1]:
+   bluff(point(i,23*s,-1),9,29)
+   bluff(point(i,32*s,-1),12,36)
+  ring=[]
+  for t in lin(-1,1,25):
+   bottom=14.7-5.8*t*t+.36*sin(18*t)
+   top=21-2.9*cos(t*4)+.48*cos(12*t)
+   ring.append([point(i,20*t,h,z) for h,z in [(bottom,-3),(bottom+.8,-4.2),(top,-3.3),(top+.4,3.4),(bottom+.74,4.2),(bottom,3),(bottom,-3)]])
+  grid('rock',ring,False)
+ # A cluster of tall sandstone fins near the starting straight.
+ for x,z,w,h in [(88,-76,20,27),(97,-91,14,39),(114,-109,12,43),(119,-134,24,24),(49,-84,11,19),(38,-12,6,9),(-63,-144,20,40)]:
+  bluff((x,-3,z),w,h,18)
+
+def city_blocks(point,route,clearance):
+ n=len(route)
+ def tower(x,z,w,d,h):
+  hue=random.choice(['aqua','pink','lamp'])
+  box('tower',(x,h/2-14,z),(w,h+28,d))
+  box(hue,(x,h-.6,z),(w+.07,.38,d+.07))
+  box('tower',(x,h+2,z),(.78*w,4,.83*d))
+  if random.random()<.54:
+   box(hue,(x-w*.5,h*.5,z-d*.5),(.38,h,.38))
+   box('wall',(x,h+8,z),(.38,9,.38))
+   box('pink',(x,h+12.6,z),(.55,.65,.55))
+ for x in range(-175,845,37):
+  for z in range(-610,362,37):
+   w=random.uniform(15,30);d=random.uniform(14,32)
+   if clearance([x,0,z])<19+hypot(w,d)*.5:continue
+   if random.random()<.22:continue
+   h=random.uniform(12,106)
+   if 0<x<105 and -155<z<60:h*=.43
+   tower(x,z,w,d,h)
+ for i in range(0,n,12):
+  x,y,z,c,s=route[i];rot=atan2(-s,c)
+  for sign in [-1,1]:
+   hue='aqua' if sign<0 else 'pink'
+   box('wall',point(i,sign*12,4),(.19,8,.19),rot)
+   box(hue,point(i,sign*11.87,4.76),(.16,4.8,.18),rot)
+   box('wall',point(i,sign*10,8),(4.33,.22,.37),rot)
+   box('lamp',point(i,sign*9.34,7.88),(2.93,.11,.39),rot)
+   box(hue,point(i,sign*9.34,7.95),(2.99,.19,.44),rot)
+ # Lit portals across the two fastest sections
+ for base in [47,round(n*.33),round(n*.68)]:
+  for j in range(8):
+   i=base+4*j
+   x,y,z,c,s=route[i];rot=atan2(-s,c)
+   hue='pink' if j%4<2 else 'aqua'
+   for side in [-1,1]:
+    box('wall',point(i,side*11.47,4.7),(.32,9.4,.45),rot)
+    box(hue,point(i,side*11.25,4.7),(.16,9.4,.49),rot)
+   box('wall',point(i,0,9.34),(23.4,.54,.56),rot)
+   box(hue,point(i,0,9.04),(22.6,.19,.62),rot)
+
+random.seed(555)
+circuit('canyon','Red Canyon','canyon.json',[
+ [0,0],[0,-320],[80,-532],[295,-580],[572,-403],[865,-474],[1045,-394],[1065,-194],
+ [838,98],[501,318],[366,303],[293,145],[216,137],[143,283],[40,265],[0,157],[0,0]])
+random.seed(763)
+circuit('city','Neon City','city.json',[
+ [0,0],[0,-135],[62,-201],[224,-203],[287,-265],[266,-365],[326,-430],
+ [481,-430],[557,-376],[554,-276],[409,-142],[424,-61],[592,-38],[648,27],
+ [580,104],[375,105],[312,49],[258,-21],[181,7],[155,132],[76,159],[0,100],[0,0]])
 # editable Blender scene, linked images and world
 for name in ['asphalt','fir','sponsor','number','plate','badge']:
  m=mats[name];m.use_nodes=True;nt=m.node_tree
  tex=nt.nodes.new('ShaderNodeTexImage');tex.image=bpy.data.images.load(os.path.abspath('grain.jpg' if name=='asphalt' else name+'.png'))
  nt.links.new(tex.outputs[0],nt.nodes['Principled BSDF'].inputs['Base Color'])
  nt.links.new(tex.outputs[1],nt.nodes['Principled BSDF'].inputs['Alpha'])
+for env in ['canyon.jpg','city.jpg']:
+ im=bpy.data.images.load(os.path.abspath(env));im.use_fake_user=True
 world=bpy.data.worlds.new('Col de Sola • Dusk')
 world.use_nodes=True;bpy.context.scene.world=world
 tex=world.node_tree.nodes.new('ShaderNodeTexEnvironment')
@@ -357,7 +485,7 @@ for ii,g in enumerate(bpy.context.scene.collection.children):
   buf.write(arr.tobytes())
 buf.close()
 import gzip
-with gzip.open('model.bin.gz','wb',compresslevel=5) as packed:
+with gzip.GzipFile('model.bin.gz','wb',compresslevel=6,mtime=0) as packed:
  packed.write(open('model.bin','rb').read())
 json.dump(meta,open('mesh.json','w'))
 for ob in list(bpy.data.collections['Forged wheel'].objects):
@@ -384,4 +512,4 @@ for area in bpy.context.screen.areas:
   area.spaces.active.overlay.show_overlays=False
 bpy.ops.file.pack_all()
 bpy.context.preferences.filepaths.save_version=0
-bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('Veloce.blend'),compress=True)
+bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath('../Veloce.blend'),compress=True)

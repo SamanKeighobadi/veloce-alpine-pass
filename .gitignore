@@ -9,3 +9,4 @@ source/model.bin
 .env
 .env.*
 .DS_Store
+source/bundle.js

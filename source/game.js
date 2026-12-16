@@ -1,6 +1,8 @@
 import * as T from 'three'
 import layout from './mesh.json'
 import path from './path.json'
+import canyon from './canyon.json'
+import city from './city.json'
 const $=s=>document.getElementById(s),pi=Math.PI,{sin,cos,abs,min,max,exp,atan2,hypot}=Math,clamp=(v,l,h)=>max(l,min(h,v)),mix=(a,b,t)=>a+(b-a)*t, V=(...a)=>new T.Vector3(...a)
 const scene=new T.Scene(),camera=new T.PerspectiveCamera(54,1,.055,1300)
 const renderer=new T.WebGLRenderer({canvas:$('game'),antialias:true,alpha:false,powerPreference:'high-performance'})
@@ -8,7 +10,7 @@ const gl=renderer.getContext(),debugGL=gl.getExtension('WEBGL_debug_renderer_inf
 const sections=[]
 let tex={},geos=[],cars=[],W,H,mode='menu',cam=0,paint=0
 const paints=[[1,.32,.035],[.78,.023,.065],[.09,.49,.98],[.82,.866,.91],[.135,.145,.16],[.73,1,.04]]
-const U={env:{},grain:{},atlas:{},signal:{value:0},carPos:{value:V()},ratio:{value:1}}
+const U={locationId:{value:0},sun:{value:V()},env:{},grain:{},atlas:{},signal:{value:0},carPos:{value:V()},ratio:{value:1}}
 const vs=`
 varying vec3 N,P,L;
 varying vec2 v;
@@ -38,13 +40,16 @@ varying vec2 v;
 uniform sampler2D env,grain,atlas;
 uniform vec3 paint,carPos;
 uniform float signal,brakes;
-const vec3 sun=vec3(.859,.107,-.499);
+uniform float locationId;
+uniform vec3 sun;
 vec3 sky(vec3 d,float bias){
  vec2 uv=vec2(.5+atan(d.x,-d.z)*.15915494,(asin(clamp(d.y,-.999,.999))+.31)/1.44);
  return texture2D(env,uv,bias).rgb;
 }
 float sat(float v){return clamp(v,0.,1.);}
 void main(){
+ bool night=locationId>1.5;
+ bool desert=locationId>.5&&!night;
  vec3 toCam=cameraPosition-P;
  float dist=length(toCam);
  #ifndef SKY
@@ -60,13 +65,56 @@ void main(){
  float diff=sat(dot(-E,sun));
  vec3 c=vec3(.018,.021,.029);
  float alpha=1.;
- vec3 gold=vec3(1.,.71,.41);
+ vec3 gold=night?vec3(.26,.41,.92):vec3(1.,.71,.41);
  #ifdef SKY
  vec3 d=normalize(P);
- c=sky(normalize(d*vec3(1.,1.43,1.)),0.);
+ c=sky(normalize(d*vec3(1.,desert?1.:(night?1.44:1.43),1.)),0.);
  float r=length(d-sun);
- c+=vec3(1.,.86,.52)*(.76*exp(-r*22.)+.95*(1.-smoothstep(.017,.018,r)));
+ if(night)c+=vec3(.81,.914,1.)*(.46*exp(-r*22.)+.84*(1.-smoothstep(.021,.022,r)));
+ else c+=vec3(1.,.86,.52)*(.76*exp(-r*22.)+.95*(1.-smoothstep(.017,.018,r)));
  gl_FragColor=vec4(c,1.);return;
+ #endif
+ #ifdef SAND
+ vec3 coarse=texture2D(grain,P.xz*.054).rgb;
+ c=vec3(.86,.59,.39)*(.87+coarse.g*.32)+.064*(coarse.r-.5);
+ c*=.81+.19*smoothstep(.0,.13,v.x);
+ #endif
+ #ifdef CACTUS
+ c=vec3(.12,.25,.115)*(.73+.91*sat(nd))+vec3(.07,.04,.025);
+ #endif
+ #ifdef ROCK
+ vec2 stratum=vec2(P.x+P.z,P.y*6.+sin(P.x*.3)+.36*cos(P.z*.5));
+ float sediment=texture2D(grain,stratum*.019).g-.5;
+ float flecks=texture2D(grain,(P.zy+P.xy)*.19).r-.5;
+ float light=sat(dot(n,normalize(vec3(-.4,.74,.44))));
+ c=mix(vec3(.39,.159,.119),vec3(.91,.437,.212),light*.89+.16);
+ c+=vec3(.16,.131,.075)*sin(stratum.y*.41)*.32+sediment*.22+flecks*.124;
+ c*=.81+.19*smoothstep(-1.,8.,P.y);
+ #endif
+ #ifdef TOWER
+ vec2 wall=vec2(abs(n.z)>.5?P.x:P.z,P.y);
+ vec2 tile=wall/vec2(1.91,3.31);
+ vec2 r=fract(tile);
+ float hash=fract(sin(dot(floor(tile),vec2(41.152,17.713)))*7473.136);
+ float tint=fract(sin(floor(P.y*.3)*4.+floor((P.x+P.z)*.04))*1739.);
+ float on=step(.49,hash)*step(.12,r.x)*step(.2,r.y)*step(r.y,.82);
+ vec3 light=mix(vec3(.19,.62,1.),vec3(.875,.65,1.),tint);
+ c=vec3(.036,.054,.14)+.058*max(n.z,0.)+vec3(.062,.075,.11)*tint;
+ c+=light*on*(.12+hash*.65)*step(abs(n.y),.5);
+ c+=vec3(.11,.027,.12)*(1.-smoothstep(.0,28.,P.y));
+ #endif
+ #ifdef WALL
+ c=vec3(.057,.071,.122)+vec3(.056,.05,.083)*sat(n.y);
+ c+=vec3(.106,.09,.16)*fr;
+ #endif
+ #ifdef AQUA
+ c=vec3(.12,.95,1.);
+ #endif
+ #ifdef PINK
+ c=vec3(1.,.092,.516);
+ #endif
+ #ifdef LAMP
+ c=vec3(.76,.898,1.);
  #endif
  #ifdef TREE
  vec4 a=texture2D(atlas,v);
@@ -85,6 +133,19 @@ void main(){
  c+=vec3(.088,.103,.119)*fr;
  c+=gold*(pow(spec,14.)*.29+pow(spec,75.)*.58)*(.63+patches*.6+g*3.9);
  
+ if(desert)c=c*vec3(1.08,.96,.93)+vec3(.071,.064,.043);
+ if(night){
+  float trackX=v.x+g*.14;
+  float pole=fract(v.y*17.6/24.);
+  float pool=pow(.5+.5*cos(pole*6.283),4.);
+  vec3 neon=mix(vec3(.023,.66,1.),vec3(1.,.025,.39),smoothstep(.35,.65,trackX));
+  vec3 refl=sky(normalize(R+vec3(g*.18,.1*rough.r,g*.08)),1.2);
+  float streak=.48+.55*pool+wear*1.11;
+  float edge=pow(abs(trackX-.5)*1.89,3.);
+  c=vec3(.042,.046,.09)+refl*(.38+fr*.33)+g*.46;
+  c+=neon*streak*(.13+edge*.77)+pool*vec3(.075,.097,.18);
+  c+=vec3(.08,.079,.12)*fr;
+ }
  c*=.81+.19*smoothstep(0.,.09,min(v.x,1.-v.x));
  #endif
  #ifdef GRASS
@@ -96,6 +157,7 @@ void main(){
  #endif
  #ifdef KERB
  c=mix(vec3(.79,.81,.82),vec3(.78,.087,.044),step(.49,fract(v.y)))*(.8+.34*texture2D(grain,P.xz*.61).r);
+ if(night)c=mix(vec3(.32,.68,.88),vec3(.124,.09,.228),step(.49,fract(v.y)));
  #endif
  #ifdef CHECKER
  c=vec3(.11+.75*mod(floor(v.x*28.)+floor(v.y*4.),2.));
@@ -177,13 +239,25 @@ void main(){
  c=vec3(1.,.039,.006);
  #endif
  #if !defined(GLOW) && !defined(SHADOW)
- float fog=1.-exp(-dist*.0042);
+ if(night){
+  #if defined(PAINT) || defined(GLASS) || defined(TRIM) || defined(RIM) || defined(CHROME)
+  vec3 rimLight=mix(vec3(.06,.68,1.),vec3(1.,.027,.46),smoothstep(-.44,.44,R.x));
+  c=c*vec3(.75,.72,.92)+rimLight*(.32*fr+.092+.34*exp(-abs(R.y-.12)*21.));
+  #endif
+  #ifdef WHITE
+  c=vec3(.62,.79,.93);
+  #endif
+ }
+ float fog=1.-exp(-dist*(night?.006:.0042));
+ if(night)c=mix(c,vec3(.19,.124,.355),fog*.91);
+ else if(desert)c=mix(c,vec3(.965,.716,.522),fog*.87);
+ else
  c=mix(c,mix(vec3(.516,.576,.699),vec3(1.,.683,.458),pow(diff,5.)),fog*.94);
  c+=gold*pow(diff,30.)*.1*smoothstep(3.,43.,dist);
  #endif
  gl_FragColor=vec4(c,alpha);
 }`
-const kinds={sky:'SKY',paint:'PAINT',rim:'RIM',tire:'RUBBER',rubber:'RUBBER',disc:'DISC',carbon:'TRIM',metal:'CHROME',glass:'GLASS',tail:'TAIL',head:'HEAD',brake:'STOP',shadow:'SHADOW',glow:'GLOW',ivory:'WHITE',asphalt:'ROAD',fir:'TREE',rail:'BARRIER',kerb:'KERB',kerbRed:'RED',green:'GRASS',post:'BARRIER',finish:'CHECKER',lime:'LIME',signals:'LIGHT',flag:'FLAG',arrow:'ARROW',badge:'LOGO',plate:'LOGO',sponsor:'LOGO',number:'LOGO'}
+const kinds={sand:'SAND',rock:'ROCK',cactus:'CACTUS',tower:'TOWER',wall:'WALL',deck:'WALL',aqua:'AQUA',pink:'PINK',lamp:'LAMP',sky:'SKY',paint:'PAINT',rim:'RIM',tire:'RUBBER',rubber:'RUBBER',disc:'DISC',carbon:'TRIM',metal:'CHROME',glass:'GLASS',tail:'TAIL',head:'HEAD',brake:'STOP',shadow:'SHADOW',glow:'GLOW',ivory:'WHITE',asphalt:'ROAD',fir:'TREE',rail:'BARRIER',kerb:'KERB',kerbRed:'RED',green:'GRASS',post:'BARRIER',finish:'CHECKER',lime:'LIME',signals:'LIGHT',flag:'FLAG',arrow:'ARROW',badge:'LOGO',plate:'LOGO',sponsor:'LOGO',number:'LOGO'}
 const materials={}
 function buildMesh(g,name,id=0){
  const k=kinds[name]||'DARK',key=name+(['paint','glow','brake','tail'].includes(name)?id:0)
@@ -314,7 +388,68 @@ function makeCar(i){
  }
  scene.add(root);cars.push({root,lod,body,wheels,lights})
 }
-const [step,map]=path,len=step*map.length
+const tracks=[
+ {title:'Alpine Pass',path,sky:'evening',group:3,theme:0,tag:'Alpine Pass · Sunset'},
+ {title:'Red Canyon',path:canyon,sky:'canyon',group:5,theme:1,tag:'Red Canyon · Daylight'},
+ {title:'Neon City',path:city,sky:'city',group:6,theme:2,tag:'Neon City · Night'}
+]
+let active=0,step,map,len,grid,curvature,limits,paceNotes,ghostKey,storage
+function mapBounds(points,w,h,pad){
+ let left=Infinity,top=Infinity,right=-Infinity,bottom=-Infinity
+ for(const [x,,z] of points){
+  left=min(x,left);right=max(x,right);top=min(top,z);bottom=max(bottom,z)
+ }
+ const scale=min((w-2*pad)/(right-left),(h-2*pad)/(bottom-top))
+ return ([x,,z])=>[(x-(left+right)*.5)*scale+w*.5,(z-(top+bottom)*.5)*scale+h*.5]
+}
+let project
+function selectCourse(index){
+ if(mode!=='menu')return
+ active=(index+tracks.length)%tracks.length
+ const course=tracks[active]
+ step=course.path[0];map=course.path[1];grid=map.length;len=step*grid
+ project=mapBounds(map,520,460,34)
+ curvature=map.map((_,j)=>{
+  let a=map[(j+grid-2)%grid],b=map[(j+2)%grid]
+  return (a[3]*b[4]-a[4]*b[3])/(4*step)
+ })
+ limits=brakingPlan(16.8,77,10.5)
+ paceNotes=profiles.map(spec=>({...spec,speeds:brakingPlan(spec.grip,spec.top,spec.brake)}))
+ U.env.value=tex[course.sky];U.locationId.value=course.theme
+ U.sun.value.copy([V(.859,.107,-.499),V(.822,.321,-.47),V(.814,.226,-.538)][active]).normalize()
+ // Keep the original storage keys for existing Alpine Pass records.
+ ghostKey=active?'velo-ghost-'+course.sky:'velo-ghost-1'
+ storage=active?'velo-fastest-'+course.sky:'ap-7-fastest'
+ ghostData=null;trialRecord=record=Infinity
+ if(ghostCar)ghostCar.visible=false
+ try{
+  localStorage.setItem('velo-circuit',course.sky)
+  record=Number(localStorage.getItem(storage))||Infinity
+  const best=JSON.parse(localStorage.getItem(ghostKey))
+  if(best?.frames?.length>20){ghostData=best.frames;trialRecord=best.time}
+ }catch{}
+ document.title='Veloce • '+course.title
+ $('courseName').innerHTML=course.title.toUpperCase().replace(' ','<br>')
+ $('distanceText').textContent=(len/1000).toFixed(2)+' km'
+ $('hudCourse').textContent=course.title.toUpperCase()
+ document.querySelectorAll('#courses button').forEach((b,j)=>b.setAttribute('aria-pressed',j===active))
+ if(W&&H)hero()
+}
+function mountCourses(){
+ tracks.forEach((course,i)=>{
+  const b=document.createElement('button')
+  b.type='button';b.title=course.tag;b.setAttribute('aria-label',course.title)
+  const points=course.path[1],xy=mapBounds(points,76,54,4)
+  const outline=points.filter((_,k)=>k%4===0).map(pt=>xy(pt).map(v=>v.toFixed(1)).join(',')).join(' ')
+  b.innerHTML='<svg viewBox="0 0 76 54" aria-hidden="true"><polygon points="'+outline+'"/></svg><span>'+course.title+'</span>'
+  b.onclick=()=>selectCourse(i)
+  $('courses').append(b)
+ })
+ let saved=0
+ try{saved=max(0,tracks.findIndex(t=>t.sky===localStorage.getItem('velo-circuit')))}catch{}
+ selectCourse(saved)
+}
+
 function at(d,x=0){
  let f=((d/step)%map.length+map.length)%map.length,j=Math.floor(f),p=map[j],n=map[(j+1)%map.length],t=f-j
  let c=mix(p[3],n[3],t),s=mix(p[4],n[4],t)
@@ -331,7 +466,7 @@ function resize(){
 function render(){
  for(let part of sections){
   let s=part.geometry.boundingSphere
-  part.visible=s.center.distanceTo(camera.position)-s.radius<248
+  part.visible=part.userData.track===tracks[active].group&&s.center.distanceTo(camera.position)-s.radius<248
  }
  renderer.render(scene,camera)
 }
@@ -350,11 +485,11 @@ function hero(){
 }
 async function load(){
  let loader=new T.TextureLoader()
- await Promise.all(['evening.jpg','grain.jpg','fir.png','sponsor.png','badge.png','plate.png','number.png'].map(async url=>{
+ await Promise.all(['evening.jpg','canyon.jpg','city.jpg','grain.jpg','fir.png','sponsor.png','badge.png','plate.png','number.png'].map(async url=>{
   let t=await loader.loadAsync(files[url]||url)
   tex[url.split('.')[0]]=t
   if(url=='grain.jpg'){t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4}
-  if(url=='evening.jpg')t.wrapS=T.RepeatWrapping
+  if(['evening.jpg','canyon.jpg','city.jpg'].includes(url))t.wrapS=T.RepeatWrapping
  }))
  U.env.value=tex.evening;U.grain.value=tex.grain
  let resp=await fetch(files.model||'model.bin.gz')
@@ -364,8 +499,8 @@ async function load(){
   let g=new T.BufferGeometry(),b=new T.InterleavedBuffer(new Float32Array(bytes,start,count*8),8)
   for(const [key,n,off] of [['position',3,0],['normal',3,3],['uv',2,6]])g.setAttribute(key,new T.InterleavedBufferAttribute(b,n,off))
   start+=count*32
-  geos.push([type,name,g])
-  if(type==3){
+  if(type<3||type==4)geos.push([type,name,g])
+  else{
    // Cut the long ribbon meshes into groups that can be individually culled.
    let cells=new Map()
    for(let j=0;j<count;j+=3){
@@ -380,14 +515,14 @@ async function load(){
     const bounds=new T.Box3()
     for(let id of ids)bounds.expandByPoint(V().fromArray(b.array,8*id))
     chunk.boundingSphere=bounds.getBoundingSphere(new T.Sphere());chunk.boundingSphere.radius+=2
-    let m=buildMesh(chunk,name);scene.add(m);sections.push(m)
+    let m=buildMesh(chunk,name);m.userData.track=type;scene.add(m);sections.push(m)
    }
   }
   if(name=='glow')scene.add(buildMesh(g,'sky'))
  }
  for(let i=0;i<6;i++)makeCar(i)
  createEffects()
- resize();window.addEventListener('resize',resize)
+ mountCourses();resize();window.addEventListener('resize',resize)
  document.body.classList.add('ready')
  init()
 }
@@ -395,7 +530,7 @@ load().catch(e=>{console.error(e);$('loading').textContent=e.message})
 
 const shades=['#ff5b12','#e12e47','#248cff','#f2f5fc','#494d57','#bbef21']
 function init(){
- $('distanceText').innerText=(len/1000).toFixed(2)+' km'
+
  shades.forEach((s,i)=>{
   let b=document.createElement('button')
   b.style.background=s;b.title=['Tangerine','Scarlet','Azure','Pearl','Graphite','Citron'][i];b.setAttribute('aria-label',b.title)
@@ -405,22 +540,19 @@ function init(){
  setupEvents()
 }
 
-const keys=new Set(), settings={laps:3,level:1,help:1,trial:0}, me=()=>cars[0],grid=map.length
+const keys=new Set(), settings={laps:3,level:1,help:1,trial:0}, me=()=>cars[0]
 const bin=(s)=>((Math.round(s/step)%grid)+grid)%grid
-const curvature=map.map((p,j)=>{
- let a=map[(j+grid-2)%grid],b=map[(j+2)%grid]
- return (a[3]*b[4]-a[4]*b[3])/(4*step)
-})
-const limits=curvature.map(k=>min(77,Math.sqrt(16.8/max(.0001,abs(k)))))
-for(let i=grid*2-1;i>=0;i--)limits[i%grid]=min(limits[i%grid],Math.sqrt(limits[(i+1)%grid]**2+step*21))
+function brakingPlan(grip,top,brake){
+ const speeds=curvature.map(k=>min(top,Math.sqrt(grip/max(.0001,abs(k)))))
+ for(let j=grid*2-1;j>=0;j--){
+  let i=j%grid
+  speeds[i]=min(speeds[i],Math.sqrt(speeds[(i+1)%grid]**2+2*brake*step))
+ }
+ return speeds
+}
 let sound=true,audio,master,voice=[],wind,tire,jetNoise,count=0,time=0,lapStart=0,laps=[],last=0,pausedFrom,dlg='',record=Infinity,flash=0,flashText='',finishOrder=[],soundCount=0,acc=0,run=0
 let trace=[],ghostData=null,ghostCar=null,trialRecord=Infinity,split=0
 let padBoost=false,padSteer=0,padThrottle=0,padBrake=0,padHand=false,lastCamera=false
-const ghostKey='velo-ghost-1'
-try{
- const best=JSON.parse(localStorage.getItem(ghostKey))
- if(best?.frames?.length>20){ghostData=best.frames;trialRecord=best.time}
-}catch{}
 function saveTrace(t){
  if(t<trialRecord){
   trialRecord=t;ghostData=trace
@@ -455,8 +587,6 @@ function readPad(){
  if(g.buttons[3].pressed&&!lastCamera)cam=(cam+1)%3
  lastCamera=g.buttons[3].pressed
 }
-const storage='ap-7-fastest'
-try{record=Number(localStorage.getItem(storage))||Infinity}catch{}
 const format=t=>isFinite(t)?Math.floor(t/60)+':'+(t%60).toFixed(3).padStart(6,'0'):'–:––.–––'
 function engine(){
  if(!sound||!window.AudioContext)return
@@ -536,7 +666,12 @@ function setupEvents(){
   if(e.repeat)return
   if(k=='Escape'||k=='KeyP'){if(dlg&&dlg!='result')closeDialog();else pause();return}
   if(dlg)return
-  if(mode=='menu'){if(k=='Enter'&&document.activeElement.tagName!='BUTTON')start();return}
+  if(mode=='menu'){
+   if(k=='ArrowLeft'||k=='ArrowRight'){
+    selectCourse(active+(k=='ArrowLeft'?-1:1))
+    if(document.activeElement.closest('#courses'))document.activeElement.blur()
+   }
+   if(k=='Enter'&&document.activeElement.tagName!='BUTTON')start();return}
   if(k=='KeyC')cam=(cam+1)%3
   if(k=='KeyR'&&mode=='race'){resetHandling(me());Object.assign(me(),{x:0,dx:0,speed:min(17,me().speed),steer:0})}
   keys.add(k);controlEdge()
@@ -699,18 +834,11 @@ function headingSlip(c){
 }
 
 // Work backwards from corner speeds to choose braking points before each bend.
-const paceNotes=[
+const profiles=[
  {grip:11.6,brake:10.4,top:70,drive:.88},
  {grip:16,brake:12.9,top:80,drive:.978},
  {grip:20.4,brake:15.2,top:87,drive:1.04}
-].map(profile=>{
- const speeds=curvature.map(k=>min(profile.top,Math.sqrt(profile.grip/max(.0001,abs(k)))))
- for(let j=grid*2-1;j>=0;j--){
-  let i=j%grid
-  speeds[i]=min(speeds[i],Math.sqrt(speeds[(i+1)%grid]**2+2*profile.brake*step))
- }
- return {...profile,speeds}
-})
+]
 function initRival(c,i){
  c.skill=[0,.955,.984,.973,1,.993][i]
  c.line=c.x;c.planAt=0;c.burst=0;c.nextBurst=[0,1.56,3.54,2.38,4.35,1.14][i]+(1-settings.level)*.31
@@ -874,12 +1002,12 @@ const ctx=$('map').getContext('2d')
 function minimap(){
  ctx.clearRect(0,0,520,460)
  ctx.beginPath()
- for(let i=0;i<grid;i+=3)ctx.lineTo(42+map[i][0]*.526,265+map[i][2]*.526)
+ for(let i=0;i<grid;i+=3)ctx.lineTo(...project(map[i]))
  ctx.closePath();ctx.strokeStyle='#05070bab';ctx.lineWidth=20;ctx.stroke()
  ctx.strokeStyle='#ffffffd4';ctx.lineWidth=8;ctx.stroke()
  for(let i=settings.trial?0:5;i>=0;i--){
-  const [x,y,z]=map[bin(cars[i].s)]
-  ctx.beginPath();ctx.arc(42+x*.526,265+z*.526,i?10:17,0,pi*2);ctx.strokeStyle='#131416';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle=i?'white':'#d2fc34';ctx.fill()
+  const [x,z]=project(map[bin(cars[i].s)])
+  ctx.beginPath();ctx.arc(x,z,i?10:17,0,pi*2);ctx.strokeStyle='#131416';ctx.lineWidth=5;ctx.stroke();ctx.fillStyle=i?'white':'#d2fc34';ctx.fill()
  }
 }
 function hud(){
