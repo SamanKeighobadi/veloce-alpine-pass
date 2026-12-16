@@ -1,0 +1,11 @@
+node_modules/
+__pycache__/
+*.pyc
+*.blend[0-9]*
+source/Veloce.blend
+source/compiled.js
+source/model.bin
+*.log
+.env
+.env.*
+.DS_Store

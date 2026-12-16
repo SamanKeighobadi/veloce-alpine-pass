@@ -1,0 +1,52 @@
+# VELOCE  /  Alpine Pass
+
+Race five AI drivers on a 2.94 km alpine circuit, or chase your best lap in a solo time trial. Drift through the bends to recharge nitro for the straights.
+
+![Six cars crossing the starting grid at Alpine Pass](docs/race.jpg)
+
+## Play offline
+
+Choose **Code → Download ZIP**, extract the archive and open **Veloce.html** in a browser with WebGL 2 and hardware acceleration. The game runs offline without a build step.
+
+The [source directory](source/) includes the game logic, shaders, controls, interface and exported assets. [Veloce.blend](Veloce.blend) contains the editable Blender scene.
+
+## On the grid
+
+Use the sliders button beside Start Race to set 1–5 laps, AI pace and steering assist. Choose Time trial for a solo rolling start. Beat your best lap to update the ghost in this browser. Ghosts fade out when the two cars overlap. In offline mode, some browsers restrict saved data on local files.
+
+| Action | Keyboard | Standard gamepad |
+| --- | --- | --- |
+| Accelerate | W or ↑ | Right trigger |
+| Brake | S or ↓ | Left trigger |
+| Steer | A / D or ← / → | Left stick |
+| Nitro | Hold Shift or N | Right bumper |
+| Handbrake | Space | Bottom face button |
+| Change view | C | Top face button |
+| Recover on track | R | |
+| Pause | P or Esc | |
+
+Touch devices show steering and pedals. Change camera from Pause. Use the mouse or touchscreen for menus. Gamepad support requires standard mapping and browser permission.
+
+Hold Nitro for up to four seconds on a full tank. Nitro applies power by itself. You can boost mid-drift even if you hold the brake or handbrake while steering. Straightening the wheel with the brake held cuts boost and slows the car. The cyan bar recharges passively and faster while drifting on the asphalt.
+
+To drift, steer and brake together or lift the throttle and get back on it within 1.2 seconds while steering. Enter above 18 km/h. On asphalt, brake and steer to hold your speed. Steer and apply throttle or nitro to accelerate through the drift. Straighten the wheel to ease out, or countersteer to catch the slide quickly.
+
+Lift off or brake before a tight turn. The yellow cue warns when your approach speed exceeds the estimated braking limit. Steering assist follows part of the bend. Grip decreases past the curbs. The racing model uses track coordinates, longitudinal acceleration, lateral grip limits, wheelspin animation and automatic gears. It does not simulate full vehicle suspension or free-roaming driving.
+
+## Racing the field
+
+Club, Sport and Pro change corner speed, acceleration and braking points. Each of the five drivers has an independent nitro tank, checks traffic before changing lines and looks for room to accelerate out of turns. Watch for blue exhaust flames during a burst.
+
+## Blender
+
+Open **Veloce.blend** in Blender 4.3 or newer. The editable scene includes the car and wheel meshes, track, scenery, packed textures, distance models and effects cards. The final look is calculated by game.js in the browser, including the sunset, reflective materials, atmosphere, camera-facing trees, lighting and contact shadows. The Blender viewport is for geometry and materials editing. The engine synthesizes audio in real time.
+
+## Rebuild
+
+The source folder contains the generative asset files, exported scene data and game code. Run commands inside that folder. Existing exports let you skip the Blender steps when editing gameplay.
+
+1. Install Node.js, npm and Python 3. Run `npm ci`.
+2. Optional asset regeneration requires Blender 4.3 with NumPy, SciPy and Pillow available to Blender Python, plus Liberation Sans under /usr/share/fonts/truetype/liberation. Run `blender -b -P atmosphere.py` and then `blender -b -P build.py`. This replaces the generated files in the source folder. The generator is authoritative for exports. Changes to Veloce.blend are separate from the generator.
+3. Run `python3 package_game.py`. It builds ../Veloce.html with the exported data embedded. Open that file to play.
+
+Third-party notices are in the licenses directory. The runtime uses Three.js and the interface uses Barlow, Barlow Condensed and Orbitron.
