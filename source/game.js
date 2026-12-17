@@ -453,6 +453,8 @@ function mountCourses(){
 function at(d,x=0){
  let f=((d/step)%map.length+map.length)%map.length,j=Math.floor(f),p=map[j],n=map[(j+1)%map.length],t=f-j
  let c=mix(p[3],n[3],t),s=mix(p[4],n[4],t)
+ // Keep the interpolated normal unit length so projecting back preserves the offset.
+ x/=hypot(c,s)
  return {p:V(mix(p[0],n[0],t)+x*c,mix(p[1],n[1],t),mix(p[2],n[2],t)+x*s),yaw:atan2(-s,c),pitch:Math.asin((n[1]-p[1])/step)}
 }
 let mobile=false
@@ -540,7 +542,7 @@ function init(){
  setupEvents()
 }
 
-const keys=new Set(), settings={laps:3,level:1,help:1,trial:0}, me=()=>cars[0]
+const keys=new Set(), settings={laps:3,level:1,trial:0}, me=()=>cars[0]
 const bin=(s)=>((Math.round(s/step)%grid)+grid)%grid
 function brakingPlan(grip,top,brake){
  const speeds=curvature.map(k=>min(top,Math.sqrt(grip/max(.0001,abs(k)))))
@@ -632,10 +634,10 @@ function closeDialog(){
  $('overlay').hidden=true;dlg=''
 }
 function configure(){
- dialog('setup','Race setup',['Laps','AI difficulty','Steering assist','Mode'].map((l,i)=>'<div class="row">'+l+'<div><button aria-label="Previous '+l+'" data-step="-1">‹</button><span></span><button aria-label="Next '+l+'" data-step="1">›</button></div></div>').join('')+btn('apply','DONE',true))
- let choices=[[1,2,3,4,5],['Club','Sport','Pro'],['Low','Medium','High'],['Race','Time trial']]
+ dialog('setup','Race setup',['Laps','AI difficulty','Mode'].map((l,i)=>'<div class="row">'+l+'<div><button aria-label="Previous '+l+'" data-step="-1">‹</button><span></span><button aria-label="Next '+l+'" data-step="1">›</button></div></div>').join('')+btn('apply','DONE',true))
+ let choices=[[1,2,3,4,5],['Club','Sport','Pro'],['Race','Time trial']]
  document.querySelectorAll('#options .row').forEach((el,i)=>{
-  let k=['laps','level','help','trial'][i]
+  let k=['laps','level','trial'][i]
   function adjust(n){
    let a=choices[i],offset=i==0?1:0
    settings[k]=(settings[k]+n-offset+a.length)%a.length+offset
@@ -673,7 +675,7 @@ function setupEvents(){
    }
    if(k=='Enter'&&document.activeElement.tagName!='BUTTON')start();return}
   if(k=='KeyC')cam=(cam+1)%3
-  if(k=='KeyR'&&mode=='race'){resetHandling(me());Object.assign(me(),{x:0,dx:0,speed:min(17,me().speed),steer:0})}
+  if(k=='KeyR'&&mode=='race'){resetHandling(me());Object.assign(me(),{x:0,dx:0,speed:min(17,me().speed),steer:0,bearing:-at(me().s).yaw})}
   keys.add(k);controlEdge()
  })
  addEventListener('keyup',e=>{keys.delete(e.code);controlEdge()})
@@ -706,7 +708,8 @@ function start(){
   if(i)initRival(c,i)
   c.root.visible=true;setBrakes(i,false)
  })
- if(settings.trial)Object.assign(me(),{speed:41.67,s:0,x:0})
+ if(settings.trial)Object.assign(me(),{s:0,x:0})
+ me().bearing=-at(me().s).yaw
  document.querySelector('.pos label').textContent=settings.trial?'TIME TRIAL':'POSITION'
  $('total').textContent=settings.trial?'':' / 6'
  $('hud').hidden=false;$('menu').hidden=true;$('overlay').hidden=true;dlg='';document.activeElement.blur()
@@ -748,7 +751,7 @@ function updateNitro(c,dt,request,slip,off){
  }
  c.boostFx=mix(c.boostFx,Number(c.boosting),1-exp(-dt*9))
 }
-function drive(c,k,dt,off){
+function drive(c,dt,off){
  const v=c.speed,input=direction(),hand=keys.has('Space')||padHand
  c.gas=(keys.has('ArrowUp')||keys.has('KeyW'))?1:padThrottle
  const brakeInput=(keys.has('ArrowDown')||keys.has('KeyS')||hand)?1:padBrake
@@ -774,47 +777,26 @@ function drive(c,k,dt,off){
  c.boosting=nitroReady&&!c.brake
  const catching=input*c.slide<-.05
  const drifting=c.slideDir!==0||abs(c.slide)>.04
- const steeringRate=drifting?(catching||input*c.dx<0?22:13):(input*c.dx<0?22:14)
- c.steer=mix(c.steer,input,1-exp(-dt*steeringRate))
+ // The wheel returns to neutral on release, without rotating the car.
+ if(!input||c.steer*input<0)c.steer=0
+ c.steer=mix(c.steer,input,1-exp(-dt*(catching?28:18)))
  const target=c.slideDir*(.27+.29*abs(input)+(hand?.09:0))*clamp(v/13,.49,1)
  c.slide=mix(c.slide,target,1-exp(-dt*(catching?14:c.slideDir?9.5:6.5)))
  if(abs(c.slide)<.002)c.slide=0
  const slip=min(1,abs(c.slide)/.42)
- // Separate steering force from rear slip. Leave lateral force available on
- // tight turns where the curve already consumes the normal cornering grip.
- const grip=(off?9.5:17.3)*(hand?.73:1)*(1-.105*slip)
- const assist=[.46,.78,.97][settings.help],wanted=k*v*v
- const lock=c.steer*(grip+4)*(1-.16*slip)+c.slide*3.1
- const turn=clamp(wanted*assist+lock,-grip,grip)
- const extra=slip*input*(off?3.5:6.2)
- // Keep a minimum of lateral authority on fast bends, including under boost.
- // Resolve it in track coordinates so it works in either direction.
- let lateral=turn-wanted+extra
- if(steeringSlide&&!off&&!catching){
-  const pull=slip*abs(input)*(c.boosting?11:8.5)
-  lateral=dir*max(dir*lateral,pull)
- }
- // With normal steering, respond to small corrections even when the bend
- // already uses all the usual cornering grip. Keep slide physics separate.
- let damping=1.82-.47*slip+(catching?3.4:0)
- if(!drifting){
-  const steer=c.steer
-  const response=off?12:26.5
-  const understeer=max(0,abs(wanted)-grip)
-  const driftOut=clamp(wanted*assist,-grip,grip)-wanted
-  const authority=off?.38:clamp(1-understeer/65,.42,1)
-  const follow=steer*wanted>0?min(1,abs(steer)*1.5)*authority:0
-  lateral=driftOut*(1-follow)+response*steer
-  damping=input*c.dx<0?4.7:input?2.36:4.15
- }
- c.dx+=(lateral-damping*c.dx)*dt
- c.dx=clamp(c.dx,-v*.42,v*.42)
- c.skid=clamp(max(slip,(abs(lateral)-(drifting?7:22))*.07+Number(hand)+.56*Number(off)),0,1)*min(1,v/12)
+ // Only the driver's steering rotates the direction of travel. Limit the
+ // yaw rate by steering lock at low speed and tyre grip at high speed.
+ const grip=(off?12:26.5)*(1+.29*slip)
+ const rate=min(1.12,grip/max(1,v),v*.085)
+ const atRail=abs(c.x)>=10.26&&c.gas
+ const yawRate=c.steer*max(rate,atRail?.72:0)
+ c.bearing+=yawRate*dt
+ c.skid=clamp(max(slip,(abs(yawRate)*v-(drifting?7:22))*.07+Number(hand)+.56*Number(off)),0,1)*min(1,v/12)
  updateNitro(c,dt,request,slip,off)
  const power=c.boosting?21.2-.058*v:c.gas?c.gas*(10.8-.065*v):-1.12
  const resistance=.00087*v*v+abs(c.steer)*v*.022
  let a=(c.brake?-c.brake*(hand?10.3:15.5):power)-resistance
- if(!off&&!c.hit&&!c.brake&&drifting){
+ if(!off&&!c.hit&&!c.brake&&steeringSlide){
   // Conserve momentum during the slide. Throttle and nitro add drive
   // even when a brake or handbrake initiated the drift.
   const floor=c.boosting?8.5:c.gas*max(0,5.4-.064*v)
@@ -825,8 +807,39 @@ function drive(c,k,dt,off){
  c.speed=clamp(v+dt*a,0,96)
 }
 function headingSlip(c){
- const turnIn=c===me()?c.steer*.068*min(1,c.speed/12)*max(0,1-abs(c.slide)/.13):0
- return atan2(c.dx,9+c.speed)*.72+(c.slide||0)+turnIn
+ if(c!==me())return atan2(c.dx,9+c.speed)*.72
+ const angle=c.bearing+at(c.s).yaw
+ return atan2(sin(angle),cos(angle))+c.slide
+}
+
+// Move in world space first. The road is a coordinate system for lap
+// progress, boundaries and collisions, never a steering target.
+function movePlayer(c,dt){
+ const distance=c.speed*dt
+ if(!distance){c.dx=0;return}
+ const start=at(c.s,c.x)
+ if(abs(c.x)>=10.27&&c.speed<.25&&c.x*sin(c.bearing+start.yaw)>0){
+  c.dx=0;c.speed=0;return
+ }
+ const x=start.p.x+sin(c.bearing)*distance,z=start.p.z-cos(c.bearing)*distance
+ // Project the new position onto the nearby track normal. The second
+ // correction accounts for the change in tangent within the step.
+ let s=c.s
+ for(let j=0;j<2;j++){
+  const f=at(s)
+  const along=-(x-f.p.x)*sin(f.yaw)-(z-f.p.z)*cos(f.yaw)
+  s+=along/(1-curvature[bin(s)]*c.x)
+ }
+ const f=at(s)
+ const offset=(x-f.p.x)*cos(f.yaw)-(z-f.p.z)*sin(f.yaw)
+ c.dx=(offset-c.x)/dt
+ c.x=offset;c.s=s;c.spin-=distance/.382
+ if(abs(c.x)>10.27){
+  // Sustained contact scrubs off speed. Don't rotate onto the rail.
+  c.x=Math.sign(c.x)*10.27;c.dx=0
+  if(!c.hit)c.speed*=.68
+  c.speed=max(0,c.speed-26*dt);c.hit=.45
+ }
 }
 
 // Work backwards from corner speeds to choose braking points before each bend.
@@ -925,17 +938,20 @@ function tick(dt){
   let c=cars[i],human=!i,idx=bin(c.s),k=curvature[idx],off=abs(c.x)>7.63
   c.hit=max(0,c.hit-dt)
   if(human){
-   drive(c,k,dt,off)
+   drive(c,dt,off)
+   movePlayer(c,dt)
    updateSmoke(c)
-  }else driveRival(c,i,k,dt)
-  c.x+=dt*c.dx
-  if(abs(c.x)>10.27){
-   c.x=Math.sign(c.x)*10.27;c.dx*=-.26
-   if(!c.hit)c.speed*=.68
-   c.hit=.45
+  }else{
+   driveRival(c,i,k,dt)
+   c.x+=dt*c.dx
+   if(abs(c.x)>10.27){
+    c.x=Math.sign(c.x)*10.27;c.dx*=-.26
+    if(!c.hit)c.speed*=.68
+    c.hit=.45
+   }
+   const ds=dt*Math.sqrt(max(0,c.speed**2-c.dx**2))/(1-k*c.x)
+   c.s+=ds;c.spin-=ds/.382
   }
-  let ds=dt*Math.sqrt(max(0,c.speed**2-c.dx**2))/(1-k*c.x)
-  c.s+=ds;c.spin-=ds/.382
   if(!i&&c.s>=(laps.length+1)*len){
    let lap=time-lapStart;laps.push(lap);lapStart=time
    flash=2;flashText=format(lap)
@@ -978,13 +994,11 @@ function draw(){
   wheels.forEach((w,j)=>{w.rotation.x=c.spin;w.rotation.y=j%2?0:clamp(-c.steer*.31+(c.slide||0)*1.28,-.58,.58)})
   setBrakes(i,c.brake)
  }
- let {p:pos,yaw,pitch}=at(p.s,p.x),spd=p.speed/80
- const delta=atan2(p.dx,p.speed+12)
+ let {p:pos,pitch}=at(p.s,p.x),spd=p.speed/80
  let h=cam==0?2.16:cam==1?3.53:1.14,back=cam==0?6.1+spd*.81:cam==1?8.21:-.035
- let ang=yaw-delta*.42-p.slide*.19
+ let ang=-p.bearing-p.slide*.19
  camera.position.copy(pos).add(V(sin(ang)*back,h-pitch*back,cos(ang)*back))
- let lead=at(p.s+11,p.x+delta*5).p
- lead.y+=cam==2?.61:cam==0?.24:-.64
+ const lead=pos.clone().add(V(-sin(ang)*11,pitch*11+(cam==2?.61:cam==0?.24:-.64),-cos(ang)*11))
  camera.lookAt(lead)
  camera.rotateZ(-p.slide*.062)
  if(p.hit>0)camera.rotateZ(sin(time*62)*p.hit*.025)

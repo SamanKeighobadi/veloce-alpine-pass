@@ -27,7 +27,7 @@ The browser remembers your last selection. Each circuit has its own race lap rec
 
 ## On the grid
 
-Use the sliders button beside Start Race to set 1–5 laps, AI pace and steering assist. Choose Time trial for a solo rolling start. Beat your best lap to update the ghost in this browser. Ghosts fade out when the two cars overlap. In offline mode, some browsers restrict saved data on local files.
+Use the sliders button beside Start Race to set 1–5 laps, AI pace and race mode. Choose Time trial for a solo run. Both modes start from rest. Beat your best lap to update the ghost in this browser. Ghosts fade out when the two cars overlap. In offline mode, some browsers restrict saved data on local files.
 
 | Action | Keyboard | Standard gamepad |
 | --- | --- | --- |
@@ -46,7 +46,7 @@ Hold Nitro for up to four seconds on a full tank. Nitro applies power by itself.
 
 To drift, steer and brake together or lift the throttle and get back on it within 1.2 seconds while steering. Enter above 18 km/h. On asphalt, brake and steer to hold your speed. Steer and apply throttle or nitro to accelerate through the drift. Straighten the wheel to ease out, or countersteer to catch the slide quickly.
 
-Lift off or brake before a tight turn. The yellow cue warns when your approach speed exceeds the estimated braking limit. Steering assist follows part of the bend. Grip decreases past the curbs. The racing model uses track coordinates, longitudinal acceleration, lateral grip limits, wheelspin animation and automatic gears. It does not simulate full vehicle suspension or free-roaming driving.
+Lift off or brake before a tight turn. The yellow cue warns when your approach speed exceeds the estimated braking limit. Steer through every bend yourself. Releasing the steering holds your current direction, so steer back to straighten out after a lane change. If you hit the barrier, steer away while accelerating or press R to recover. Grip decreases past the curbs. The racing model uses track coordinates, longitudinal acceleration, lateral grip limits, wheelspin animation and automatic gears. It does not simulate full vehicle suspension or free-roaming driving.
 
 ## Racing the field
 
