@@ -40,7 +40,7 @@ Use the sliders button beside Start Race to set 1–5 laps, AI pace and steering
 | Recover on track | R | |
 | Pause | P or Esc | |
 
-Touch devices show steering and pedals. Change camera from Pause. Use the mouse or touchscreen for menus. Gamepad support requires standard mapping and browser permission.
+Drive with a keyboard or gamepad. Use the mouse or touchscreen for menus. You can also change the camera from Pause. Gamepad support requires standard mapping and browser permission.
 
 Hold Nitro for up to four seconds on a full tank. Nitro applies power by itself. You can boost mid-drift even if you hold the brake or handbrake while steering. Straightening the wheel with the brake held cuts boost and slows the car. The cyan bar recharges passively and faster while drifting on the asphalt.
 

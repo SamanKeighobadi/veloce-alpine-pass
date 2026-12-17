@@ -8,7 +8,7 @@
 body{overflow:hidden}
 #game,section,#loading,#overlay{position:fixed;inset:0;width:100%;height:100%}
 #menu{background:linear-gradient(90deg,rgba(6,10,16,.82),rgba(7,11,17,.42) 26%,transparent 55%),linear-gradient(0deg,#06090ef7,transparent 23%,transparent 82%,#10172035)}
-header,footer,.brand,button,nav,.stats,.actions,.stats span,.model,#paints,.eyebrow,.row,#speedo>div,#touch{display:flex;align-items:center}
+header,footer,.brand,button,nav,.stats,.actions,.stats span,.model,#paints,.eyebrow,.row,#speedo>div{display:flex;align-items:center}
 header,footer{position:absolute;left:var(--pad);right:var(--pad);justify-content:space-between}
 header{top:5.1vh}
 .brand{font:1.55rem O;letter-spacing:.13em;transform:skewX(-11deg);gap:.52em}
@@ -83,13 +83,8 @@ label{font:bold .84em B;letter-spacing:.19em;display:block}
 #notice,#advice{left:50%;top:32%;transform:translate(-50%,-50%);color:var(--accent);white-space:nowrap}
 #advice{top:20%;font:bold .98rem B;letter-spacing:.14em;background:#0c111ae6;border-radius:.28em;padding:.5em 1em}
 #advice:empty{display:none}
-#touch{display:none}
-@media(pointer:coarse),(max-width:740px){
- #touch{display:flex;left:3vw;right:3vw;bottom:3vh;gap:.64rem}#touch i{flex:1}
- #touch button{width:clamp(58px,11vw,90px);height:clamp(62px,13vh,92px);border-radius:1em;font:bold .96rem B;background:#0f151c99}
- #touch button:nth-child(-n+2){font-size:2rem;border-radius:.5em}#touch button:last-child{background:#c9fa3659}
- #touch button.held{background:var(--accent);color:#12151a}
- #speedo,#map{bottom:calc(6vh + clamp(62px,13vh,92px))}#speed{font-size:3rem}#rpm{width:10rem}
+@media(max-width:740px){
+ #speed{font-size:3rem}#rpm{width:10rem}
  #map{width:24vw}
 }
 @media(max-aspect-ratio:1/1){
@@ -121,11 +116,7 @@ label{font:bold .84em B;letter-spacing:.19em;display:block}
 #hud.boosting{box-shadow:inset 0 0 8vw #2699fa52}
 .boosting #nitro{color:#cbfbff;text-shadow:0 0 10px #12adff}
 .boosting #tank{background:#aaf6ff}
-#touch #nitroBtn{background:#006c9c96;color:#c5faff;border-color:#76dfffca}
-#touch #nitroBtn.held{background:#69ecff;color:#081822}
-@media(pointer:coarse),(max-width:740px){
- #touch{gap:min(.64rem,1.8vw)}
- #touch button{width:clamp(min(16.8vw,60px),12vw,90px);min-width:0;padding:0}
+@media(max-width:740px){
  #nitro{font-size:.68rem}
 }
 @media(max-height:520px){#drift{top:40%}#nitro{padding-top:.35em}.box:has(.source) .row{height:2.03rem}}
@@ -146,5 +137,5 @@ label{font:bold .84em B;letter-spacing:.19em;display:block}
 }
 @media(max-aspect-ratio:1/1) and (max-height:690px){main{top:22.5vh;height:62.5vh}#courses{top:calc(100% + 1.45vh)}}
 @media(max-width:375px) and (max-aspect-ratio:1/1){#courses button svg{width:1.74em}}
-@media(pointer:coarse),(max-width:740px){#hudCourse{display:none}}
+@media(max-width:740px){#hudCourse{display:none}}
 @media(max-aspect-ratio:1/1) and (max-height:490px){main{top:26vh;height:59vh}#courses{top:calc(100% + 1vh)}#courses button{min-height:1.9rem}}

@@ -679,10 +679,6 @@ function setupEvents(){
  addEventListener('keyup',e=>{keys.delete(e.code);controlEdge()})
  addEventListener('blur',()=>{keys.clear();pause()})
  document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()})
- document.querySelectorAll('#touch button').forEach(b=>{
-  b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);keys.add(b.dataset.key);controlEdge();b.classList.add('held')}
-  b.onlostpointercapture=()=>{keys.delete(b.dataset.key);controlEdge();b.classList.remove('held')}
- })
 }
 function mainMenu(){
  mute();if(ghostCar)ghostCar.visible=false;mode='menu';run++;dlg='';$('overlay').hidden=true;$('hud').hidden=true;$('menu').hidden=false
@@ -1027,7 +1023,7 @@ function hud(){
  bar.style.width=(100*rpm/8000)+'%';bar.style.background=rpm>7370?'#ff4924':'var(--accent)'
  $('notice').textContent=mode=='count'?Math.ceil(min(count,3)):flash>0?flashText:''
  let hint=curvature[bin(p.s+max(15,p.speed*.99))]
- $('advice').textContent=abs(p.x)>7.6?'OFF TRACK':p.slideDir?'':p.speed>limits[bin(p.s+9)]*.965?'BRAKE':abs(hint)>.0105?(hint>0?'RIGHT  ›':'‹  LEFT'):''
+ $('advice').textContent=abs(p.x)>7.6?'OFF TRACK':p.slideDir?'':p.speed>limits[bin(p.s+9)]*.965?'SLOW DOWN':abs(hint)>.0105?(hint>0?'RIGHT  ›':'‹  LEFT'):''
  const drift=abs(p.slide)>.101
  $('drift').hidden=!drift
  if(drift)$('angle').textContent=Math.round(abs(p.slide)*180/pi)+'°'
