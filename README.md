@@ -44,7 +44,11 @@ Drive with a keyboard or gamepad. Use the mouse or touchscreen for menus. You ca
 
 Hold Nitro for up to four seconds on a full tank. Nitro applies power by itself. You can boost mid-drift even if you hold the brake or handbrake while steering. Straightening the wheel with the brake held cuts boost and slows the car. The cyan bar recharges passively and faster while drifting on the asphalt.
 
-To drift, steer and brake together or lift the throttle and get back on it within 1.2 seconds while steering. Enter above 18 km/h. On asphalt, brake and steer to hold your speed. Steer and apply throttle or nitro to accelerate through the drift. Straighten the wheel to ease out, or countersteer to catch the slide quickly.
+To drift, steer and brake together or lift the throttle and get back on it within 1.2 seconds while steering. Enter above 18 km/h. On asphalt, brake and steer to hold your speed. Steer and apply throttle or nitro to accelerate through the drift. A sustained drift reaches about 52° at speed. Hold the handbrake to widen the angle. Straighten the wheel to ease out, or countersteer to catch the slide quickly.
+
+For a tight donut, start near the center of the road below 34 km/h and hold throttle, handbrake and full left or right together. Release the handbrake to drive out.
+
+A hard off-center impact or sustained full throttle with the wheel turned hard at high speed can spin the car. When **LIFT OFF** appears, ease off the throttle or unwind the steering. If the car starts to spin, briefly steer against the rotation and then release. Nitro cuts out during an uncontrolled spin.
 
 Lift off or brake before a tight turn. The yellow cue warns when your approach speed exceeds the estimated braking limit. Steer through every bend yourself. Releasing the steering holds your current direction, so steer back to straighten out after a lane change. If you hit the barrier, steer away while accelerating or press R to recover. Grip decreases past the curbs. The racing model uses track coordinates, longitudinal acceleration, lateral grip limits, wheelspin animation and automatic gears. It does not simulate full vehicle suspension or free-roaming driving.
 

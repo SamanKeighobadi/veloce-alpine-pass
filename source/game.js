@@ -334,13 +334,13 @@ function createEffects(){
  scene.add(smokeCards)
 }
 function updateSmoke(c){
- if(time<smokeAt||abs(c.slide)<.11||c.speed<4)return
+ if(time<smokeAt||(!c.yawSpeed&&abs(c.slide)<.11)||c.speed<4)return
  smokeAt=time+.032
  const f=at(c.s,c.x),yaw=f.yaw-headingSlip(c)
  for(let sign of [-1,1]){
   const x=sign*.922,z=1.5
   trails.push({x:f.p.x+x*cos(yaw)+z*sin(yaw),y:f.p.y+.118,z:f.p.z-x*sin(yaw)+z*cos(yaw),
-   birth:time,drift:-c.slide*3.1+sign*.57,seed:Math.random()})
+   birth:time,drift:-sin(c.slide)*3.1+sign*.57,seed:Math.random()})
  }
  if(trails.length>36)trails.splice(0,trails.length-36)
 }
@@ -576,7 +576,10 @@ function drawGhost(){
  const d=mix(a[0],b[0],t-i),x=mix(a[1],b[1],t-i),gap=d-me().s%len
  if(gap< -3||gap>147||hypot(gap,me().x-x)<2.9)return
  const f=at(d,x)
- ghostCar.visible=true;ghostCar.position.copy(f.p);ghostCar.rotation.set(f.pitch,f.yaw-mix(a[2],b[2],t-i),0,'YXZ')
+ const delta=b[2]-a[2]
+ ghostCar.visible=true;ghostCar.position.copy(f.p)
+ ghostCar.rotation.set(f.pitch,f.yaw,0,'YXZ')
+ ghostCar.rotateY(-a[2]-atan2(sin(delta),cos(delta))*(t-i))
 }
 function readPad(){
  padSteer=padThrottle=padBrake=0;padHand=false;padBoost=false
@@ -723,7 +726,7 @@ function finish(){
 }
 // The angle is measured from the direction of travel, positive into a right turn.
 function resetHandling(c){
- Object.assign(c,{slide:0,slideDir:0,slideAge:0,coast:0,liftAt:-10,tipIn:-10,
+ Object.assign(c,{slide:0,slideDir:0,yawSpeed:0,loadTime:0,spinDelay:0,contactDelay:0,coast:0,liftAt:-10,tipIn:-10,
   pedalDown:false,boosting:false,boostFx:0,recharge:0})
 }
 function direction(){
@@ -751,6 +754,49 @@ function updateNitro(c,dt,request,slip,off){
  }
  c.boostFx=mix(c.boostFx,Number(c.boosting),1-exp(-dt*9))
 }
+// The body can rotate independently of its velocity. Tyre friction and
+// countersteering dissipate angular momentum, with no target road heading.
+function breakTraction(c,omega){
+ if(c.yawSpeed||c.spinDelay>0)return
+ c.yawSpeed=omega;c.slideDir=0;c.loadTime=0;c.tipIn=-10;c.coast=0
+ c.boosting=false
+}
+function rotateLoose(c,input,brake,dt,off){
+ const sign=Math.sign(c.yawSpeed),counter=max(0,-sign*input)
+ const drag=3.1+counter*10+brake*1.6
+ const next=sign*max(0,abs(c.yawSpeed)-drag*dt)
+ const rotation=(c.yawSpeed+next)*.5*dt
+ c.yawSpeed=next
+ // Partial grip deflects the velocity while the chassis continues rotating.
+ const lateral=sin(2*c.slide)*(off?3:6)+input*3
+ const deflection=dt*lateral*min(1,c.speed/8)/max(12,c.speed)
+ c.bearing+=deflection
+ c.slide+=rotation-deflection
+ c.steer=input;c.brake=brake;c.skid=1
+ c.speed=max(0,c.speed-dt*(4+abs(sin(c.slide))*8+brake*9+(off?4:0)))
+ if(!next){
+  c.slide=atan2(sin(c.slide),cos(c.slide))
+  c.spinDelay=1.5
+ }
+}
+// A corner impact has more leverage than a centred shunt. Ignore taps
+// and suppress repeated impulses while two cars are rubbing together.
+function impactYaw(c,other,dx,ds,endOn){
+ if(c.yawSpeed||c.contactDelay>0||c.speed<9)return
+ const side=Math.sign(dx),end=Math.sign(ds)
+ const closing=endOn?(c.speed*cos(c.bearing+at(c.s).yaw)-other.speed)*end:(c.dx-other.dx)*side
+ const lever=endOn?min(1,abs(dx)/1.35):min(1,abs(ds)/2.5)
+ const strength=lever*max(0,closing/(endOn?21:10))
+ if(strength<.2)return
+ const dir=(endOn?1:-1)*side*end
+ c.contactDelay=.55
+ c.bearing-=side*min(.115,strength*(endOn?.045:.09))
+ if(strength>=.85&&c.spinDelay<=0){
+  breakTraction(c,dir*min(6.6,5.7+.65*strength))
+ }else{
+  c.slide=clamp(c.slide+dir*.36*strength,-1.1,1.1)
+ }
+}
 function drive(c,dt,off){
  const v=c.speed,input=direction(),hand=keys.has('Space')||padHand
  c.gas=(keys.has('ArrowUp')||keys.has('KeyW'))?1:padThrottle
@@ -759,38 +805,61 @@ function drive(c,dt,off){
  const nitroReady=!!(request&&c.nitro>0&&!c.hit&&!c.empty)
  pedal(c,c.gas>.18)
  const turning=abs(input)>.21,dir=Math.sign(input),braking=brakeInput>.1
- const canSlide=v>=5&&!c.hit
+ c.contactDelay=max(0,c.contactDelay-dt)
+ c.spinDelay=max(0,c.spinDelay-dt)
+ if(c.yawSpeed){
+  rotateLoose(c,input,brakeInput,dt,off)
+  updateNitro(c,dt,request,0,off)
+  return
+ }
+ const catching=input*c.slide<-.05
+ // At walking speed the handbrake can hold the rear wheels in a tight
+ // powered circle. Releasing any of the three inputs exits this manoeuvre.
+ const donut=hand&&c.gas>.85&&abs(input)>.9&&v<9.5&&!nitroReady&&!c.hit&&!catching
+ const canSlide=(v>=5||donut)&&!c.hit&&!catching
  if(canSlide&&turning&&(braking||time-c.tipIn<.22)){
-  if(c.slideDir!==dir)c.slideAge=0
   c.slideDir=dir;c.coast=.33;c.tipIn=-10
  }
  if(c.slideDir){
-  c.slideAge+=dt
   if(turning&&dir===c.slideDir&&(c.gas>.15||braking||nitroReady))c.coast=.33
   else c.coast-=dt
-  if(v<3.6||c.hit||c.coast<=0||input*c.slideDir<-.21)c.slideDir=0
+  if((v<3.6&&!donut)||c.hit||c.coast<=0||input*c.slideDir<-.21)c.slideDir=0
  }
  // While steering into a slide the brake controls yaw. Restore normal
  // braking as soon as the driver straightens the wheel.
  const steeringSlide=turning&&dir===c.slideDir
  c.brake=braking&&!steeringSlide?brakeInput:0
  c.boosting=nitroReady&&!c.brake
- const catching=input*c.slide<-.05
  const drifting=c.slideDir!==0||abs(c.slide)>.04
  // The wheel returns to neutral on release, without rotating the car.
  if(!input||c.steer*input<0)c.steer=0
  c.steer=mix(c.steer,input,1-exp(-dt*(catching?28:18)))
- const target=c.slideDir*(.27+.29*abs(input)+(hand?.09:0))*clamp(v/13,.49,1)
- c.slide=mix(c.slide,target,1-exp(-dt*(catching?14:c.slideDir?9.5:6.5)))
+ // More lock and power push the tail out. A short tap stays shallow.
+ const angle=donut?1.16*min(1,v/6):(.38+.53*abs(input)+(hand?.16:0)+(c.boosting?.06:0))*clamp(v/15,.43,1)
+ const target=c.slideDir*angle
+ const change=(target-c.slide)*(1-exp(-dt*(catching?13:c.slideDir?7.2:5.8)))
+ c.slide+=c.spinDelay>1?clamp(change,-4*dt,4*dt):change
  if(abs(c.slide)<.002)c.slide=0
- const slip=min(1,abs(c.slide)/.42)
- // Only the driver's steering rotates the direction of travel. Limit the
- // yaw rate by steering lock at low speed and tyre grip at high speed.
+ const slip=min(1,abs(c.slide)/.64)
+ // Limit steering by wheel lock at low speed and tyre grip at high speed.
  const grip=(off?12:26.5)*(1+.29*slip)
- const rate=min(1.12,grip/max(1,v),v*.085)
- const atRail=abs(c.x)>=10.26&&c.gas
+ const rate=donut?min(2.15,v*.28):min(1.38,grip/max(1,v),v*.17)
+ const atRail=abs(c.x)>9&&c.gas&&v<8
  const yawRate=c.steer*max(rate,atRail?.72:0)
  c.bearing+=yawRate*dt
+ // Full lock under sustained power can break rear traction. A quick
+ // correction, a straight boost or a normal brake drift cannot build it.
+ const loaded=abs(c.steer)>.88&&c.gas>.92&&!catching&&!off&&!c.hit&&!c.spinDelay
+ const stress=clamp((v-40)/16,0,1)*(steeringSlide?1.32:1)*(c.boosting?1.12:1)
+ if(c.loadTime*input<0)c.loadTime=0
+ if(loaded&&stress>0)c.loadTime+=dir*dt*stress
+ else c.loadTime=Math.sign(c.loadTime)*max(0,abs(c.loadTime)-dt*3)
+ if(abs(c.loadTime)>.77){
+  breakTraction(c,dir*(steeringSlide?5.95:6.4))
+  rotateLoose(c,input,brakeInput,dt,off)
+  updateNitro(c,dt,request,0,off)
+  return
+ }
  c.skid=clamp(max(slip,(abs(yawRate)*v-(drifting?7:22))*.07+Number(hand)+.56*Number(off)),0,1)*min(1,v/12)
  updateNitro(c,dt,request,slip,off)
  const power=c.boosting?21.2-.058*v:c.gas?c.gas*(10.8-.065*v):-1.12
@@ -802,6 +871,7 @@ function drive(c,dt,off){
   const floor=c.boosting?8.5:c.gas*max(0,5.4-.064*v)
   a=max(a,floor)
  }
+ if(donut)a=min(a,(7.6-v)*4)
  if(off)a-=4.7+.13*v
  if(!c.boosting&&v>84)a=min(a,steeringSlide?0:-4)
  c.speed=clamp(v+dt*a,0,96)
@@ -812,13 +882,19 @@ function headingSlip(c){
  return atan2(sin(angle),cos(angle))+c.slide
 }
 
+// Leave enough clearance for the nose and tail when broadside.
+function railLimit(yaw){
+ return min(10.27,11.58-2.24*abs(sin(yaw))-1.05*abs(cos(yaw)))
+}
+
 // Move in world space first. The road is a coordinate system for lap
 // progress, boundaries and collisions, never a steering target.
 function movePlayer(c,dt){
  const distance=c.speed*dt
- if(!distance){c.dx=0;return}
  const start=at(c.s,c.x)
- if(abs(c.x)>=10.27&&c.speed<.25&&c.x*sin(c.bearing+start.yaw)>0){
+ const room=railLimit(c.bearing+start.yaw+c.slide)
+ if(!distance||(abs(c.x)>=room&&c.speed<.25&&c.x*sin(c.bearing+start.yaw)>0)){
+  c.x=clamp(c.x,-room,room)
   c.dx=0;c.speed=0;return
  }
  const x=start.p.x+sin(c.bearing)*distance,z=start.p.z-cos(c.bearing)*distance
@@ -834,9 +910,10 @@ function movePlayer(c,dt){
  const offset=(x-f.p.x)*cos(f.yaw)-(z-f.p.z)*sin(f.yaw)
  c.dx=(offset-c.x)/dt
  c.x=offset;c.s=s;c.spin-=distance/.382
- if(abs(c.x)>10.27){
+ const limit=railLimit(c.bearing+f.yaw+c.slide)
+ if(abs(c.x)>limit){
   // Sustained contact scrubs off speed. Don't rotate onto the rail.
-  c.x=Math.sign(c.x)*10.27;c.dx=0
+  c.x=Math.sign(c.x)*limit;c.dx=0
   if(!c.hit)c.speed*=.68
   c.speed=max(0,c.speed-26*dt);c.hit=.45
  }
@@ -965,7 +1042,9 @@ function tick(dt){
  if(!settings.trial)for(let i=0;i<6;i++)for(let j=i+1;j<6;j++){
   const a=cars[i],b=cars[j],dx=b.x-a.x,ds=b.s-a.s
   if(abs(dx)>2.13||abs(ds)>4.47)continue
-  if(abs(ds)>3.54&&abs(dx)<1.86){
+  const endOn=abs(ds)>3.54&&abs(dx)<1.86
+  if(!i)impactYaw(a,b,dx,ds,endOn)
+  if(endOn){
    let back=ds>0?a:b,front=ds>0?b:a
    let impulse=max(0,back.speed-front.speed)
    back.s=front.s-4.47;back.speed-=impulse*.72;front.speed+=impulse*.36
@@ -988,20 +1067,24 @@ function draw(){
   c.lod.visible=far;body.visible=!far
   wheels.forEach(w=>w.visible=!far)
   root.position.copy(f.p);root.position.y+=.016
-  root.rotation.set(f.pitch,f.yaw-slip,0,'YXZ')
-  body.rotation.z=(c.steer*.031+(c.slide||0)*.05)*min(1,c.speed/20)
+  root.rotation.set(f.pitch,f.yaw,0,'YXZ')
+  root.rotateY(-slip)
+  body.rotation.z=(c.steer*.031+sin(c.slide)*.05)*min(1,c.speed/20)
   body.rotation.x=c.brake?-.022:c.boostFx*.016
-  wheels.forEach((w,j)=>{w.rotation.x=c.spin;w.rotation.y=j%2?0:clamp(-c.steer*.31+(c.slide||0)*1.28,-.58,.58)})
+  wheels.forEach((w,j)=>{w.rotation.x=c.spin;w.rotation.y=j%2?0:clamp(-c.steer*.31+sin(c.slide)*1.28,-.58,.58)})
   setBrakes(i,c.brake)
  }
  let {p:pos,pitch}=at(p.s,p.x),spd=p.speed/80
  let h=cam==0?2.16:cam==1?3.53:1.14,back=cam==0?6.1+spd*.81:cam==1?8.21:-.035
- let ang=-p.bearing-p.slide*.19
+ // Keep the chase camera with the momentum, even during a full spin.
+ const sideways=sin(p.slide)
+ if(cam!==2)back+=.88*abs(sideways)
+ let ang=-p.bearing-sideways*.12
  camera.position.copy(pos).add(V(sin(ang)*back,h-pitch*back,cos(ang)*back))
  const lead=pos.clone().add(V(-sin(ang)*11,pitch*11+(cam==2?.61:cam==0?.24:-.64),-cos(ang)*11))
  camera.lookAt(lead)
- camera.rotateZ(-p.slide*.062)
- if(p.hit>0)camera.rotateZ(sin(time*62)*p.hit*.025)
+ camera.rotateZ(-sideways*.057)
+ if(p.hit>0)camera.rotateZ(sin(time*62)*p.hit*.025*min(1,p.speed/10))
  camera.fov=(cam==2?67:cam?56:51)+spd*9+p.boostFx*8+(mobile?28:0);camera.updateProjectionMatrix()
  applyEffects(p)
  if(settings.trial||ghostCar)drawGhost()
@@ -1037,8 +1120,8 @@ function hud(){
  bar.style.width=(100*rpm/8000)+'%';bar.style.background=rpm>7370?'#ff4924':'var(--accent)'
  $('notice').textContent=mode=='count'?Math.ceil(min(count,3)):flash>0?flashText:''
  let hint=curvature[bin(p.s+max(15,p.speed*.99))]
- $('advice').textContent=abs(p.x)>7.6?'OFF TRACK':p.slideDir?'':p.speed>limits[bin(p.s+9)]*.965?'SLOW DOWN':abs(hint)>.0105?(hint>0?'RIGHT  ›':'‹  LEFT'):''
- const drift=abs(p.slide)>.101
+ $('advice').textContent=p.yawSpeed?'SPIN':abs(p.loadTime)>.36?'LIFT OFF':abs(p.x)>7.6?'OFF TRACK':p.slideDir?'':p.speed>limits[bin(p.s+9)]*.965?'SLOW DOWN':abs(hint)>.0105?(hint>0?'RIGHT  ›':'‹  LEFT'):''
+ const drift=!p.yawSpeed&&abs(p.slide)>.101
  $('drift').hidden=!drift
  if(drift)$('angle').textContent=Math.round(abs(p.slide)*180/pi)+'°'
  $('tank').style.transform='scaleX('+p.nitro+')'
